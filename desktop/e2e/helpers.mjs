@@ -142,6 +142,72 @@ export async function completeOnboardingIfRequired(
 }
 
 /**
+ * Click a button whose Locator the caller must re-resolve on every attempt,
+ * never reusing one captured before this is called.
+ *
+ * Playwright's own actionability wait re-queries a Locator's selector before
+ * each retry, but once it has latched onto a specific element and started
+ * polling THAT element handle for visible/enabled/stable, a detach-and-remount
+ * mid-poll (NewProjectModal's primary button can be torn down and recreated
+ * while the wizard step changes) just makes it keep polling the same now-dead
+ * handle until its own 30s timeout — "element was detached from the DOM,
+ * retrying" with no further progress. Re-resolving the locator from scratch
+ * before every attempt means a remount between attempts is simply a fresh
+ * Locator pointing at the new element, not a stale reference to the old one.
+ *
+ * @param {() => import("playwright-core").Locator} resolveLocator Returns a
+ *   brand-new Locator on every call.
+ * @param {{ attempts?: number, isEnabledTimeoutMs?: number, isEnabledPollMs?: number, clickTimeoutMs?: number }} [options]
+ */
+export async function clickResolvedWithRetry(resolveLocator, options = {}) {
+  const {
+    attempts = 6,
+    isEnabledTimeoutMs = 10_000,
+    isEnabledPollMs = 200,
+    clickTimeoutMs = 5_000,
+  } = options;
+
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const isLastAttempt = attempt === attempts;
+    try {
+      await resolveLocator().waitFor({
+        state: "visible",
+        timeout: clickTimeoutMs,
+      });
+
+      const enabledDeadline = Date.now() + isEnabledTimeoutMs;
+      // isEnabled() itself does not wait, so poll it rather than trusting a
+      // single snapshot — the button is legitimately disabled for a moment
+      // right after each step mounts.
+      while (!(await resolveLocator().isEnabled().catch(() => false))) {
+        if (Date.now() > enabledDeadline) {
+          throw new Error("locator never became enabled");
+        }
+        await new Promise((r) => setTimeout(r, isEnabledPollMs));
+      }
+
+      // Re-resolve once more immediately before clicking: the isEnabled()
+      // poll above can itself straddle a remount, and clicking a handle
+      // obtained before that poll would click a now-detached node.
+      //
+      // force:true is a last resort, used only on the final attempt once
+      // every polite retry has run out — it skips Playwright's own
+      // actionability checks entirely.
+      await resolveLocator().click({
+        timeout: clickTimeoutMs,
+        force: isLastAttempt,
+      });
+      return;
+    } catch (err) {
+      lastError = err;
+      if (isLastAttempt) throw err;
+    }
+  }
+  throw lastError;
+}
+
+/**
  * Dismiss whatever first-run overlay the product happens to show (welcome /
  * API-key modal): try the overlay's own dismiss affordances, then Escape, then
  * give up. Best-effort by design — there may be no overlay at all.

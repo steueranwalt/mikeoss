@@ -81,7 +81,22 @@ export function Modal({
       }
       primaryAction={
         primaryAction ? (
-          <ModalActionButton action={primaryAction} fallbackVariant="primary" />
+          <ModalActionButton
+            // A caller that swaps the primary action's shape between steps
+            // (NewProjectModal's wizard: Next → Next → Create project) can
+            // otherwise give React enough of a reason to tear down and
+            // remount this button between renders. Keying it by the
+            // caller-supplied id — stable across those steps when the
+            // caller wants it to be — keeps React treating it as the same
+            // element instead.
+            key={
+              typeof primaryAction.id === "string"
+                ? primaryAction.id
+                : undefined
+            }
+            action={primaryAction}
+            fallbackVariant="primary"
+          />
         ) : undefined
       }
       keepMounted={keepMounted}

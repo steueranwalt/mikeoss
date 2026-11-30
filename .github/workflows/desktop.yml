@@ -23,26 +23,24 @@
 # Both are macOS runners because the stack is darwin/arm64 only (the fetch
 # script pulls darwin-arm64 Postgres/PostgREST).
 # No secrets, no external services: everything binds to loopback.
+#
+# Triggers: GitHub's hosted macOS arm64 runner pool has been capacity-
+# constrained to the point that `push`/`pull_request` jobs routinely sit in
+# the queue for 15+ minutes and then fail with "The job was not acquired by
+# Runner of type hosted even after multiple attempts" — a runner-acquisition
+# failure, not a test failure, and retrying the same push does not reliably
+# help. Running this on every push/PR mostly burns queue time rather than
+# giving useful signal, so it is workflow_dispatch (run it by hand when you
+# need the signal) plus a push of a `v*` tag (so a release still gets one
+# real run of the packaged pipeline before it ships). If macOS arm64 runner
+# capacity stops being the bottleneck, push/pull_request can come back.
 name: Desktop (Mac app)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "desktop/**"
-      - "backend/**"
-      - "frontend/**"
-      - "e2e/fixtures/**"
-      - ".github/workflows/desktop.yml"
-  # Include stacked PRs whose base is another feature branch (see #579).
-  pull_request:
-    paths:
-      - "desktop/**"
-      - "backend/**"
-      - "frontend/**"
-      - "e2e/fixtures/**"
-      - ".github/workflows/desktop.yml"
   workflow_dispatch:
+  push:
+    tags:
+      - "v*"
 
 permissions:
   contents: read

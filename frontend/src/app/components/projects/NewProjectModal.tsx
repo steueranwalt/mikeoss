@@ -35,6 +35,17 @@ import { AccessVisibilityField } from "../modals/AccessVisibilityField";
 
 const PERSONAL_WORKSPACE = "__personal__";
 
+/**
+ * Stable id for the wizard's primary action button, shared across all three
+ * steps (Next / Next / Create project) so an e2e locator can target it by id
+ * instead of by accessible name. The accessible name is "Next" on two of the
+ * three steps, and relying on it left the desktop packaged e2e suite
+ * resolving a Locator against whichever "Next" button happened to be
+ * mounted at query time; see desktop/e2e/helpers.mjs for the retry helper
+ * that pairs with this id.
+ */
+const NEW_PROJECT_WIZARD_PRIMARY_ID = "new-project-wizard-next";
+
 interface Props {
     open: boolean;
     /**
@@ -537,6 +548,7 @@ export function NewProjectModal({ open, onClose, onCreated }: Props) {
             primaryAction={
                 step === "details"
                     ? {
+                          id: NEW_PROJECT_WIZARD_PRIMARY_ID,
                           label: "Next",
                           type: "button",
                           onClick: () => setStep("access"),
@@ -544,12 +556,14 @@ export function NewProjectModal({ open, onClose, onCreated }: Props) {
                       }
                     : step === "access"
                       ? {
+                            id: NEW_PROJECT_WIZARD_PRIMARY_ID,
                             label: "Next",
                             type: "button",
                             onClick: () => setStep("documents"),
                             disabled: loading,
                         }
                       : {
+                            id: NEW_PROJECT_WIZARD_PRIMARY_ID,
                             label: loading
                                 ? "Creating…"
                                 : pendingProject
