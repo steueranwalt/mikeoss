@@ -24,6 +24,7 @@ import { mkdirSync, rmSync, readFileSync, readdirSync, writeFileSync, existsSync
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  clickResolvedWithRetry,
   completeOnboardingIfRequired,
   dismissFirstRunOverlay,
   packagedAppBinary,
@@ -49,6 +50,11 @@ const RUN_ID = Date.now().toString(36);
 const EMAIL = `local-e2e-${RUN_ID}@example.com`;
 const PASSWORD = `E2e!${RUN_ID}aA1`;
 const PROJECT_NAME = `Local E2E ${RUN_ID}`;
+// NewProjectModal's primary button carries this id across all three wizard
+// steps (see NewProjectModal.tsx) specifically so a selector here survives
+// the re-render between steps that could otherwise detach a "Next" button
+// resolved by accessible name mid-click.
+const WIZARD_PRIMARY_BUTTON = "#new-project-wizard-next";
 const DOC_BASE = `local-doc-${RUN_ID}`;
 const DOC_NAME = `${DOC_BASE}.pdf`;
 
@@ -183,9 +189,9 @@ try {
   await createBtn.waitFor({ timeout: 15_000 });
   await createBtn.click();
   await page.getByPlaceholder("Add project name").fill(PROJECT_NAME);
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await clickResolvedWithRetry(() => page.locator(WIZARD_PRIMARY_BUTTON));
   await page.getByRole("dialog", { name: "Access", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await clickResolvedWithRetry(() => page.locator(WIZARD_PRIMARY_BUTTON));
   await page.getByRole("dialog", { name: "Add Documents", exact: true })
     .getByRole("button", { name: "Create project", exact: true })
     .click({ timeout: 15_000 });
@@ -326,9 +332,9 @@ try {
   await page.goto(`${FRONTEND_URL}/projects`);
   await page.getByRole("button", { name: "New project", exact: true }).click({ timeout: 15_000 });
   await page.getByPlaceholder("Add project name").fill(GUEST_PROJECT);
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await clickResolvedWithRetry(() => page.locator(WIZARD_PRIMARY_BUTTON));
   await page.getByRole("dialog", { name: "Access", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await clickResolvedWithRetry(() => page.locator(WIZARD_PRIMARY_BUTTON));
   await page.getByRole("dialog", { name: "Add Documents", exact: true })
     .getByRole("button", { name: "Create project", exact: true })
     .click({ timeout: 15_000 });
