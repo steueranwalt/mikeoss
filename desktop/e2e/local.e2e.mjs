@@ -185,16 +185,16 @@ try {
 
   // 3. Create a project through the real wizard.
   await page.goto(`${FRONTEND_URL}/projects`);
-  const createBtn = page.getByRole("button", { name: "New project", exact: true });
-  await createBtn.waitFor({ timeout: 15_000 });
-  await createBtn.click();
+  const resolveCreateBtn = () =>
+    page.getByRole("button", { name: "New project", exact: true });
+  await resolveCreateBtn().waitFor({ timeout: 15_000 });
+  await clickResolvedWithRetry(resolveCreateBtn);
   await page.getByPlaceholder("Add project name").fill(PROJECT_NAME);
   await clickResolvedWithRetry(() => page.locator(WIZARD_PRIMARY_BUTTON));
   await page.getByRole("dialog", { name: "Access", exact: true }).waitFor();
   await clickResolvedWithRetry(() => page.locator(WIZARD_PRIMARY_BUTTON));
-  await page.getByRole("dialog", { name: "Add Documents", exact: true })
-    .getByRole("button", { name: "Create project", exact: true })
-    .click({ timeout: 15_000 });
+  await page.getByRole("dialog", { name: "Add Documents", exact: true }).waitFor();
+  await clickResolvedWithRetry(() => page.locator(WIZARD_PRIMARY_BUTTON));
   await page.getByText(PROJECT_NAME, { exact: false }).first().waitFor({ timeout: 20_000 });
   console.log(`✓ project "${PROJECT_NAME}" created (data in local postgres)`);
   await shot(page, "local-03-project");
@@ -330,14 +330,15 @@ try {
   //    behind first, and the signup account's upload is checked on disk.
   const GUEST_PROJECT = `${PROJECT_NAME} (guest)`;
   await page.goto(`${FRONTEND_URL}/projects`);
-  await page.getByRole("button", { name: "New project", exact: true }).click({ timeout: 15_000 });
+  await clickResolvedWithRetry(() =>
+    page.getByRole("button", { name: "New project", exact: true }),
+  );
   await page.getByPlaceholder("Add project name").fill(GUEST_PROJECT);
   await clickResolvedWithRetry(() => page.locator(WIZARD_PRIMARY_BUTTON));
   await page.getByRole("dialog", { name: "Access", exact: true }).waitFor();
   await clickResolvedWithRetry(() => page.locator(WIZARD_PRIMARY_BUTTON));
-  await page.getByRole("dialog", { name: "Add Documents", exact: true })
-    .getByRole("button", { name: "Create project", exact: true })
-    .click({ timeout: 15_000 });
+  await page.getByRole("dialog", { name: "Add Documents", exact: true }).waitFor();
+  await clickResolvedWithRetry(() => page.locator(WIZARD_PRIMARY_BUTTON));
   await page.getByText(GUEST_PROJECT, { exact: false }).first().waitFor({ timeout: 20_000 });
   await browser.close();
   await quitApp(app);
